@@ -37,8 +37,8 @@ select{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='htt
 .emp-table tr:last-child td{border-bottom:none}
 .emp-table .emp-name{font-weight:500;font-size:.9rem}
 .emp-table input[type="text"]{padding:8px;font-size:16px}
+.emp-table input[type="time"]{padding:6px 8px;font-size:16px;width:110px;text-align:center}
 .emp-table .comment-input{width:100%}
-.presence-check{width:24px;height:24px;accent-color:var(--success);cursor:pointer}
 .remove-btn{background:none;border:none;color:var(--danger);cursor:pointer;font-size:1.2rem;padding:6px 10px;border-radius:4px;opacity:.6;transition:opacity .2s;-webkit-tap-highlight-color:transparent}
 .remove-btn:hover,.remove-btn:active{opacity:1;background:rgba(220,53,69,.08)}
 .add-row{display:flex;gap:8px;margin-top:12px;align-items:center}
@@ -57,7 +57,6 @@ select{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='htt
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .time-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;font-size:.85rem;font-weight:500}
 .time-badge.open{background:#d1fae5;color:#065f46}
-.time-capture{text-align:center;margin-top:10px;padding:10px;background:#f0f9ff;border-radius:8px;font-size:1rem;color:var(--accent);font-weight:600}
 .status-bar{text-align:center;margin-bottom:16px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1e293b;color:#fff;padding:12px 24px;border-radius:10px;font-size:.9rem;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
@@ -66,9 +65,11 @@ select{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='htt
 .empty-state{text-align:center;padding:30px;color:var(--muted)}
 .spinner{display:inline-block;width:18px;height:18px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+.emp-row-removed{opacity:.3}
 @media(max-width:500px){
   .row{flex-direction:column;gap:8px}
   .shift-pills{flex-direction:column}
+  .emp-table input[type="time"]{width:95px}
 }
 </style>
 </head>
@@ -94,7 +95,6 @@ select{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='htt
       <div class="shift-pill" data-type="embauche" onclick="selectType('embauche')">Embauche<small>Arrivee</small></div>
       <div class="shift-pill" data-type="debauche" onclick="selectType('debauche')">Debauche<small>Depart</small></div>
     </div>
-    <div id="timeCapture" class="time-capture" style="display:none"></div>
   </div>
 
   <div class="card" id="configCard" style="display:none">
@@ -124,11 +124,10 @@ select{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='htt
       <table class="emp-table">
         <thead>
           <tr>
-            <th style="width:40px">#</th>
+            <th style="width:30px"></th>
             <th>Nom</th>
-            <th style="width:70px">Present</th>
+            <th>Heure</th>
             <th>Commentaire</th>
-            <th style="width:40px"></th>
           </tr>
         </thead>
         <tbody id="empBody"></tbody>
@@ -183,11 +182,15 @@ var SUPERVISORS = { PRODUCTION: "SAINT-PE ALEXANDRE", LOG: "" };
 var currentShift = null;
 var currentType = null;
 var employees = [];
-var capturedTime = '';
 
 var today = new Date();
 document.getElementById('dateInput').value = today.toISOString().split('T')[0];
 updateStatus();
+
+function getNowTime() {
+  var now = new Date();
+  return ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+}
 
 function updateStatus() {
   var h = new Date().getHours();
@@ -211,25 +214,20 @@ function selectType(t) {
   var pills = document.querySelectorAll('.shift-pill[data-type]');
   for (var i = 0; i < pills.length; i++) pills[i].classList.remove('active');
   document.querySelector('[data-type="' + t + '"]').classList.add('active');
-  updateTimeCapture();
   updateSubmitBtn();
   document.getElementById('configCard').style.display = '';
+  // Re-fill times with current time when switching type
+  for (var i = 0; i < employees.length; i++) {
+    if (!employees[i].removed) employees[i].time = getNowTime();
+  }
+  renderTable();
   showSections();
-}
-
-function updateTimeCapture() {
-  var now = new Date();
-  capturedTime = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
-  var el = document.getElementById('timeCapture');
-  var label = currentType === 'embauche' ? 'Heure d\'arrivee' : 'Heure de depart';
-  el.textContent = label + ' : ' + capturedTime;
-  el.style.display = '';
 }
 
 function updateSubmitBtn() {
   var btn = document.getElementById('submitBtn');
   if (currentType === 'embauche') {
-    btn.textContent = 'Pointer l\'embauche';
+    btn.textContent = "Pointer l'embauche";
     btn.className = 'btn btn-success btn-block';
   } else {
     btn.textContent = 'Pointer la debauche';
@@ -252,8 +250,9 @@ function loadEmployees() {
     document.getElementById('supervisorInput').value = SUPERVISORS[svc];
   employees = [];
   var list = EMPLOYEES[svc];
+  var now = getNowTime();
   for (var i = 0; i < list.length; i++)
-    employees.push({ name: list[i], present: true, comment: '', isNew: false });
+    employees.push({ name: list[i], time: now, comment: '', isNew: false, removed: false });
   document.getElementById('empTitle').textContent = 'Employes - ' + svc;
   renderTable();
   showSections();
@@ -265,38 +264,36 @@ function esc(s) {
 
 function renderTable() {
   var body = document.getElementById('empBody');
-  if (!employees.length) {
-    body.innerHTML = '<tr><td colspan="5" class="empty-state">Selectionnez un service</td></tr>';
+  var active = employees.filter(function(e) { return !e.removed; });
+  if (!active.length) {
+    body.innerHTML = '<tr><td colspan="4" class="empty-state">Selectionnez un service</td></tr>';
     return;
   }
   var html = '';
+  var num = 0;
   for (var i = 0; i < employees.length; i++) {
     var e = employees[i];
-    html += '<tr' + (e.present ? '' : ' style="opacity:.4"') + '>';
-    html += '<td style="color:var(--muted);font-size:.85rem">' + (i + 1) + '</td>';
+    if (e.removed) continue;
+    num++;
+    html += '<tr>';
+    html += '<td><button class="remove-btn" onclick="removeEmployee(' + i + ')" title="Retirer">&times;</button></td>';
     if (e.isNew) {
       html += '<td class="emp-name"><input type="text" value="' + esc(e.name) + '" onchange="employees[' + i + '].name=this.value" style="font-weight:500"></td>';
     } else {
       html += '<td class="emp-name">' + esc(e.name) + '</td>';
     }
-    html += '<td style="text-align:center"><input type="checkbox" class="presence-check" ' + (e.present ? 'checked' : '') + ' onchange="togglePresence(' + i + ',this.checked)"></td>';
+    html += '<td><input type="time" value="' + e.time + '" onchange="employees[' + i + '].time=this.value"></td>';
     html += '<td><input type="text" class="comment-input" value="' + esc(e.comment) + '" placeholder="-" onchange="employees[' + i + '].comment=this.value"></td>';
-    html += '<td>' + (e.isNew ? '<button class="remove-btn" onclick="removeEmployee(' + i + ')">&times;</button>' : '') + '</td>';
     html += '</tr>';
   }
   body.innerHTML = html;
-}
-
-function togglePresence(i, checked) {
-  employees[i].present = checked;
-  renderTable();
 }
 
 function addEmployee() {
   var input = document.getElementById('newEmpName');
   var name = input.value.trim();
   if (!name) return;
-  employees.push({ name: name, present: true, comment: '', isNew: true });
+  employees.push({ name: name, time: getNowTime(), comment: '', isNew: true, removed: false });
   input.value = '';
   renderTable();
   showToast(name + ' ajoute');
@@ -308,21 +305,27 @@ document.getElementById('newEmpName').addEventListener('keydown', function(ev) {
 
 function removeEmployee(i) {
   var name = employees[i].name;
-  employees.splice(i, 1);
+  employees[i].removed = true;
   renderTable();
   showToast(name + ' retire');
 }
 
 function syncFromInputs() {
   var rows = document.querySelectorAll('#empBody tr');
-  for (var i = 0; i < rows.length; i++) {
-    if (i >= employees.length) break;
+  var ri = 0;
+  for (var i = 0; i < employees.length; i++) {
+    if (employees[i].removed) continue;
+    if (ri >= rows.length) break;
+    var row = rows[ri];
     if (employees[i].isNew) {
-      var nameInput = rows[i].querySelector('td:nth-child(2) input[type="text"]');
+      var nameInput = row.querySelector('td:nth-child(2) input[type="text"]');
       if (nameInput) employees[i].name = nameInput.value;
     }
-    var commentInput = rows[i].querySelector('.comment-input');
+    var timeInput = row.querySelector('input[type="time"]');
+    if (timeInput) employees[i].time = timeInput.value;
+    var commentInput = row.querySelector('.comment-input');
     if (commentInput) employees[i].comment = commentInput.value;
+    ri++;
   }
 }
 
@@ -339,11 +342,8 @@ function submitData() {
 
   syncFromInputs();
 
-  // Refresh captured time at submit moment
-  var now = new Date();
-  capturedTime = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
-
   var shift = SHIFTS[currentShift];
+  var now = new Date();
   var timestamp = now.toISOString();
   var parts = date.split('-');
   var dateFormatted = parts[2] + '/' + parts[1] + '/' + parts[0];
@@ -351,7 +351,8 @@ function submitData() {
   var records = [];
   for (var i = 0; i < employees.length; i++) {
     var e = employees[i];
-    if (!e.present) continue;
+    if (e.removed) continue;
+    if (!e.time) continue;
     records.push({
       Date: dateFormatted,
       Shift: shift.display,
@@ -359,7 +360,7 @@ function submitData() {
       Superviseur: sup,
       Employe: e.name,
       Type: currentType,
-      Heure: capturedTime,
+      Heure: e.time,
       Commentaire: e.comment || '',
       CommentaireGeneral: comment,
       Horodatage: timestamp
@@ -367,7 +368,7 @@ function submitData() {
   }
 
   if (records.length === 0) {
-    showToast('Aucun employe selectionne', 'error');
+    showToast('Aucun employe a pointer', 'error');
     return;
   }
 
@@ -384,7 +385,7 @@ function submitData() {
   })
   .then(function() {
     var typeLabel = currentType === 'embauche' ? 'Embauche' : 'Debauche';
-    showToast(typeLabel + ' pointee pour ' + records.length + ' employes a ' + capturedTime, 'success');
+    showToast(typeLabel + ' pointee pour ' + records.length + ' employes', 'success');
     for (var i = 0; i < employees.length; i++) {
       employees[i].comment = '';
     }
