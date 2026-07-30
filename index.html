@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Fiche de Presence</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#f5f7fa;--card:#fff;--accent:#0d6efd;--accent-hover:#0b5ed7;--border:#dee2e6;--text:#212529;--muted:#6c757d;--danger:#dc3545;--success:#198754;--shift1:#e8f4fd;--shift2:#fff8e1;--shift3:#f3e8fd}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:16px;-webkit-text-size-adjust:100%}
+.container{max-width:700px;margin:0 auto}
+h1{font-size:1.4rem;font-weight:700;text-align:center;margin-bottom:4px}
+.subtitle{text-align:center;color:var(--muted);font-size:.85rem;margin-bottom:20px}
+.card{background:var(--card);border-radius:10px;padding:20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card-title{font-size:.95rem;font-weight:600;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.row{display:flex;gap:12px;margin-bottom:12px}
+.row>*{flex:1}
+label{display:block;font-size:.8rem;font-weight:600;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px}
+input,select{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:16px;transition:border-color .2s;background:#fff;-webkit-appearance:none}
+input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(13,110,253,.15)}
+select{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236c757d' d='M6 8L1 3h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.shift-pills{display:flex;gap:8px;margin-bottom:12px}
+.shift-pill{flex:1;padding:14px 8px;border:2px solid var(--border);border-radius:10px;text-align:center;cursor:pointer;transition:all .2s;font-weight:600;font-size:.9rem;-webkit-tap-highlight-color:transparent}
+.shift-pill:hover{border-color:var(--accent)}
+.shift-pill.active{border-color:var(--accent);color:var(--accent)}
+.shift-pill[data-shift="1"].active{background:var(--shift1);border-color:#0d6efd}
+.shift-pill[data-shift="2"].active{background:var(--shift2);border-color:#f59e0b}
+.shift-pill[data-shift="3"].active{background:var(--shift3);border-color:#8b5cf6}
+.shift-pill small{display:block;font-weight:400;font-size:.75rem;color:var(--muted);margin-top:2px}
+.emp-table{width:100%;border-collapse:separate;border-spacing:0}
+.emp-table th{font-size:.75rem;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:600;padding:8px 10px;text-align:left;border-bottom:2px solid var(--border)}
+.emp-table td{padding:6px 10px;border-bottom:1px solid #f0f0f0;vertical-align:middle}
+.emp-table tr:last-child td{border-bottom:none}
+.emp-table .emp-name{font-weight:500;font-size:.9rem}
+.emp-table input[type="number"]{width:80px;text-align:center;padding:8px;font-size:16px}
+.emp-table input[type="text"]{padding:8px;font-size:16px}
+.emp-table .comment-input{width:100%}
+.remove-btn{background:none;border:none;color:var(--danger);cursor:pointer;font-size:1.2rem;padding:6px 10px;border-radius:4px;opacity:.6;transition:opacity .2s;-webkit-tap-highlight-color:transparent}
+.remove-btn:hover,.remove-btn:active{opacity:1;background:rgba(220,53,69,.08)}
+.add-row{display:flex;gap:8px;margin-top:12px;align-items:center}
+.add-row input{flex:1}
+.btn{padding:10px 20px;border:none;border-radius:8px;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:6px;-webkit-tap-highlight-color:transparent}
+.btn-sm{padding:8px 14px;font-size:.85rem}
+.btn-accent{background:var(--accent);color:#fff}
+.btn-accent:hover{background:var(--accent-hover)}
+.btn-success{background:var(--success);color:#fff}
+.btn-success:hover{background:#157347}
+.btn-outline{background:transparent;border:1.5px solid var(--border);color:var(--text)}
+.btn-outline:hover{background:#f8f9fa;border-color:var(--muted)}
+.btn-block{width:100%;justify-content:center;padding:14px;font-size:1rem}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.time-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;font-size:.85rem;font-weight:500}
+.time-badge.open{background:#d1fae5;color:#065f46}
+.status-bar{text-align:center;margin-bottom:16px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1e293b;color:#fff;padding:12px 24px;border-radius:10px;font-size:.9rem;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1}
+.toast.error{background:var(--danger)}
+.toast.success{background:var(--success)}
+.empty-state{text-align:center;padding:30px;color:var(--muted)}
+.spinner{display:inline-block;width:18px;height:18px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:500px){
+  .row{flex-direction:column;gap:8px}
+  .shift-pills{flex-direction:column}
+  .emp-table input[type="number"]{width:60px}
+  .emp-table .comment-input{min-width:100px}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Fiche de Presence</h1>
+  <p class="subtitle">Suivi des heures par shift</p>
+
+  <div class="status-bar" id="statusBar"></div>
+
+  <div class="card">
+    <div class="card-title">Shift</div>
+    <div class="shift-pills">
+      <div class="shift-pill" data-shift="1" onclick="selectShift(1)">Matin<small>06h - 14h</small></div>
+      <div class="shift-pill" data-shift="2" onclick="selectShift(2)">Soir<small>14h - 22h</small></div>
+      <div class="shift-pill" data-shift="3" onclick="selectShift(3)">Nuit<small>22h - 06h</small></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label>Date</label>
+        <input type="date" id="dateInput">
+      </div>
+      <div>
+        <label>Service</label>
+        <select id="serviceSelect" onchange="loadEmployees()">
+          <option value="">- Choisir -</option>
+          <option value="PRODUCTION">PRODUCTION</option>
+          <option value="LOG">LOG</option>
+        </select>
+      </div>
+    </div>
+    <div>
+      <label>Superviseur</label>
+      <input type="text" id="supervisorInput" placeholder="Nom du superviseur">
+    </div>
+  </div>
+
+  <div class="card" id="empCard" style="display:none">
+    <div class="card-title" id="empTitle">Employes</div>
+    <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+      <table class="emp-table">
+        <thead>
+          <tr>
+            <th style="width:40px">#</th>
+            <th>Nom</th>
+            <th style="width:90px">Heures</th>
+            <th>Commentaire</th>
+            <th style="width:40px"></th>
+          </tr>
+        </thead>
+        <tbody id="empBody"></tbody>
+      </table>
+    </div>
+    <div class="add-row">
+      <input type="text" id="newEmpName" placeholder="Ajouter un employe...">
+      <button class="btn btn-sm btn-outline" onclick="addEmployee()">+ Ajouter</button>
+    </div>
+  </div>
+
+  <div class="card" id="commentCard" style="display:none">
+    <label>Commentaire general</label>
+    <input type="text" id="generalComment" placeholder="Remarques sur le shift (facultatif)">
+  </div>
+
+  <div id="exportSection" style="display:none">
+    <button class="btn btn-success btn-block" onclick="submitData()" id="submitBtn">
+      Envoyer vers Google Sheet
+    </button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwLl7BHHPNFrY4f3K8mh5gsG4aPK9_kT9t7SWIUBwiBMVYGGbdLwsL6gEvKkmeXs9Yu/exec';
+
+var EMPLOYEES = {
+  PRODUCTION: [
+    "AKRE ZABA SIMON", "ADIKO Orsot Bosso Manasse", "GUIHO Yao Nestor",
+    "NANGA Totchuit Landry", "BANH Robert Roki", "DOUMY Kouame Maxime",
+    "ASSIENIN Egni Emile", "HOUTOU Meledge Francis",
+    "AMIAN Fabrice Michael Adje", "EKPO Facre Kevin"
+  ],
+  LOG: [
+    "BEDA ASSA CLEMENT", "DALLY YVES PAPIE", "YAMPAN OUSMANE",
+    "GNAHE HONEDODEHE SERGE OLIVIER", "BEDI DODJA ALECTE DEBORA",
+    "KOUADIO LUC", "SERY KLAUSS", "OCHOU DOFFOU",
+    "OCHOUMOU KOUAME", "GOULET HERMANN"
+  ]
+};
+
+var SHIFTS = {
+  1: { label: "Matin", range: "06h-14h", display: "Matin (06h-14h)" },
+  2: { label: "Soir",  range: "14h-22h", display: "Soir (14h-22h)" },
+  3: { label: "Nuit",  range: "22h-06h", display: "Nuit (22h-06h)" }
+};
+
+var SUPERVISORS = { PRODUCTION: "SAINT-PE ALEXANDRE", LOG: "" };
+
+var currentShift = null;
+var employees = [];
+
+var today = new Date();
+document.getElementById('dateInput').value = today.toISOString().split('T')[0];
+updateStatus();
+
+function updateStatus() {
+  var h = new Date().getHours();
+  var activeShift = h >= 6 && h < 14 ? 1 : h >= 14 && h < 22 ? 2 : 3;
+  var s = SHIFTS[activeShift];
+  document.getElementById('statusBar').innerHTML =
+    '<span class="time-badge open">Shift actuel : ' + s.label + ' (' + s.range + ')</span>';
+}
+
+function selectShift(n) {
+  currentShift = n;
+  var pills = document.querySelectorAll('.shift-pill');
+  for (var i = 0; i < pills.length; i++) pills[i].classList.remove('active');
+  document.querySelector('[data-shift="' + n + '"]').classList.add('active');
+  showSections();
+}
+
+function showSections() {
+  var svc = document.getElementById('serviceSelect').value;
+  var show = currentShift && svc;
+  var ids = ['empCard','commentCard','exportSection'];
+  for (var i = 0; i < ids.length; i++)
+    document.getElementById(ids[i]).style.display = show ? '' : 'none';
+}
+
+function loadEmployees() {
+  var svc = document.getElementById('serviceSelect').value;
+  if (!svc) { employees = []; renderTable(); showSections(); return; }
+  if (SUPERVISORS[svc] && !document.getElementById('supervisorInput').value)
+    document.getElementById('supervisorInput').value = SUPERVISORS[svc];
+  employees = [];
+  var list = EMPLOYEES[svc];
+  for (var i = 0; i < list.length; i++)
+    employees.push({ name: list[i], hours: '', comment: '', isNew: false });
+  document.getElementById('empTitle').textContent = 'Employes - ' + svc;
+  renderTable();
+  showSections();
+}
+
+function esc(s) {
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderTable() {
+  var body = document.getElementById('empBody');
+  if (!employees.length) {
+    body.innerHTML = '<tr><td colspan="5" class="empty-state">Selectionnez un service</td></tr>';
+    return;
+  }
+  var html = '';
+  for (var i = 0; i < employees.length; i++) {
+    var e = employees[i];
+    html += '<tr>';
+    html += '<td style="color:var(--muted);font-size:.85rem">' + (i+1) + '</td>';
+    if (e.isNew) {
+      html += '<td class="emp-name"><input type="text" value="' + esc(e.name) + '" onchange="employees[' + i + '].name=this.value" style="font-weight:500"></td>';
+    } else {
+      html += '<td class="emp-name">' + esc(e.name) + '</td>';
+    }
+    html += '<td><input type="number" min="0" max="24" step="0.5" value="' + e.hours + '" placeholder="0" onchange="employees[' + i + '].hours=this.value" onfocus="this.select()"></td>';
+    html += '<td><input type="text" class="comment-input" value="' + esc(e.comment) + '" placeholder="-" onchange="employees[' + i + '].comment=this.value"></td>';
+    html += '<td>' + (e.isNew ? '<button class="remove-btn" onclick="removeEmployee(' + i + ')">&times;</button>' : '') + '</td>';
+    html += '</tr>';
+  }
+  body.innerHTML = html;
+}
+
+function addEmployee() {
+  var input = document.getElementById('newEmpName');
+  var name = input.value.trim();
+  if (!name) return;
+  employees.push({ name: name, hours: '', comment: '', isNew: true });
+  input.value = '';
+  renderTable();
+  showToast(name + ' ajoute');
+}
+
+document.getElementById('newEmpName').addEventListener('keydown', function(ev) {
+  if (ev.key === 'Enter') addEmployee();
+});
+
+function removeEmployee(i) {
+  var name = employees[i].name;
+  employees.splice(i, 1);
+  renderTable();
+  showToast(name + ' retire');
+}
+
+function syncFromInputs() {
+  var rows = document.querySelectorAll('#empBody tr');
+  for (var i = 0; i < rows.length; i++) {
+    if (i >= employees.length) break;
+    if (employees[i].isNew) {
+      var nameInput = rows[i].querySelector('td:nth-child(2) input[type="text"]');
+      if (nameInput) employees[i].name = nameInput.value;
+    }
+    var numInput = rows[i].querySelector('input[type="number"]');
+    if (numInput) employees[i].hours = numInput.value;
+    var commentInput = rows[i].querySelector('.comment-input');
+    if (commentInput) employees[i].comment = commentInput.value;
+  }
+}
+
+function submitData() {
+  var date = document.getElementById('dateInput').value;
+  var svc = document.getElementById('serviceSelect').value;
+  var sup = document.getElementById('supervisorInput').value.trim();
+  var comment = document.getElementById('generalComment').value.trim();
+
+  if (!currentShift || !svc || !sup || !date) {
+    showToast('Remplissez tous les champs', 'error');
+    return;
+  }
+
+  syncFromInputs();
+
+  var shift = SHIFTS[currentShift];
+  var timestamp = new Date().toISOString();
+  var parts = date.split('-');
+  var dateFormatted = parts[2] + '/' + parts[1] + '/' + parts[0];
+
+  var records = [];
+  for (var i = 0; i < employees.length; i++) {
+    var e = employees[i];
+    records.push({
+      Date: dateFormatted,
+      Shift: shift.display,
+      Service: svc,
+      Superviseur: sup,
+      Employe: e.name,
+      Heures: parseFloat(e.hours) || 0,
+      Commentaire: e.comment || '',
+      CommentaireGeneral: comment,
+      Horodatage: timestamp
+    });
+  }
+
+  var btn = document.getElementById('submitBtn');
+  var origText = btn.innerHTML;
+  btn.innerHTML = '<span class="spinner"></span> Envoi en cours...';
+  btn.disabled = true;
+
+  fetch(SCRIPT_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ records: records })
+  })
+  .then(function() {
+    showToast(records.length + ' lignes envoyees vers Google Sheet', 'success');
+    for (var i = 0; i < employees.length; i++) {
+      employees[i].hours = '';
+      employees[i].comment = '';
+    }
+    document.getElementById('generalComment').value = '';
+    renderTable();
+    btn.innerHTML = origText;
+    btn.disabled = false;
+  })
+  .catch(function(err) {
+    showToast('Erreur reseau. Verifiez votre connexion.', 'error');
+    btn.innerHTML = origText;
+    btn.disabled = false;
+  });
+}
+
+function showToast(msg, type) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (type ? ' ' + type : '');
+  setTimeout(function() { t.className = 'toast'; }, 3000);
+}
+</script>
+</body>
+</html>
