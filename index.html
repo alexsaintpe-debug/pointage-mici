@@ -28,15 +28,17 @@ select{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='htt
 .shift-pill[data-shift="1"].active{background:var(--shift1);border-color:#0d6efd}
 .shift-pill[data-shift="2"].active{background:var(--shift2);border-color:#f59e0b}
 .shift-pill[data-shift="3"].active{background:var(--shift3);border-color:#8b5cf6}
+.shift-pill[data-type="embauche"].active{background:#d1fae5;border-color:#059669;color:#065f46}
+.shift-pill[data-type="debauche"].active{background:#fee2e2;border-color:#dc2626;color:#991b1b}
 .shift-pill small{display:block;font-weight:400;font-size:.75rem;color:var(--muted);margin-top:2px}
 .emp-table{width:100%;border-collapse:separate;border-spacing:0}
 .emp-table th{font-size:.75rem;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:600;padding:8px 10px;text-align:left;border-bottom:2px solid var(--border)}
 .emp-table td{padding:6px 10px;border-bottom:1px solid #f0f0f0;vertical-align:middle}
 .emp-table tr:last-child td{border-bottom:none}
 .emp-table .emp-name{font-weight:500;font-size:.9rem}
-.emp-table input[type="number"]{width:80px;text-align:center;padding:8px;font-size:16px}
 .emp-table input[type="text"]{padding:8px;font-size:16px}
 .emp-table .comment-input{width:100%}
+.presence-check{width:24px;height:24px;accent-color:var(--success);cursor:pointer}
 .remove-btn{background:none;border:none;color:var(--danger);cursor:pointer;font-size:1.2rem;padding:6px 10px;border-radius:4px;opacity:.6;transition:opacity .2s;-webkit-tap-highlight-color:transparent}
 .remove-btn:hover,.remove-btn:active{opacity:1;background:rgba(220,53,69,.08)}
 .add-row{display:flex;gap:8px;margin-top:12px;align-items:center}
@@ -47,12 +49,15 @@ select{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='htt
 .btn-accent:hover{background:var(--accent-hover)}
 .btn-success{background:var(--success);color:#fff}
 .btn-success:hover{background:#157347}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-danger:hover{background:#b02a37}
 .btn-outline{background:transparent;border:1.5px solid var(--border);color:var(--text)}
 .btn-outline:hover{background:#f8f9fa;border-color:var(--muted)}
 .btn-block{width:100%;justify-content:center;padding:14px;font-size:1rem}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .time-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;font-size:.85rem;font-weight:500}
 .time-badge.open{background:#d1fae5;color:#065f46}
+.time-capture{text-align:center;margin-top:10px;padding:10px;background:#f0f9ff;border-radius:8px;font-size:1rem;color:var(--accent);font-weight:600}
 .status-bar{text-align:center;margin-bottom:16px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1e293b;color:#fff;padding:12px 24px;border-radius:10px;font-size:.9rem;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
@@ -64,15 +69,13 @@ select{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='htt
 @media(max-width:500px){
   .row{flex-direction:column;gap:8px}
   .shift-pills{flex-direction:column}
-  .emp-table input[type="number"]{width:60px}
-  .emp-table .comment-input{min-width:100px}
 }
 </style>
 </head>
 <body>
 <div class="container">
   <h1>Fiche de Presence</h1>
-  <p class="subtitle">Suivi des heures par shift</p>
+  <p class="subtitle">Pointage embauche / debauche</p>
 
   <div class="status-bar" id="statusBar"></div>
 
@@ -85,7 +88,16 @@ select{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='htt
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="typeCard" style="display:none">
+    <div class="card-title">Type de pointage</div>
+    <div class="shift-pills">
+      <div class="shift-pill" data-type="embauche" onclick="selectType('embauche')">Embauche<small>Arrivee</small></div>
+      <div class="shift-pill" data-type="debauche" onclick="selectType('debauche')">Debauche<small>Depart</small></div>
+    </div>
+    <div id="timeCapture" class="time-capture" style="display:none"></div>
+  </div>
+
+  <div class="card" id="configCard" style="display:none">
     <div class="row">
       <div>
         <label>Date</label>
@@ -114,7 +126,7 @@ select{cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='htt
           <tr>
             <th style="width:40px">#</th>
             <th>Nom</th>
-            <th style="width:90px">Heures</th>
+            <th style="width:70px">Present</th>
             <th>Commentaire</th>
             <th style="width:40px"></th>
           </tr>
@@ -169,7 +181,9 @@ var SHIFTS = {
 var SUPERVISORS = { PRODUCTION: "SAINT-PE ALEXANDRE", LOG: "" };
 
 var currentShift = null;
+var currentType = null;
 var employees = [];
+var capturedTime = '';
 
 var today = new Date();
 document.getElementById('dateInput').value = today.toISOString().split('T')[0];
@@ -185,16 +199,48 @@ function updateStatus() {
 
 function selectShift(n) {
   currentShift = n;
-  var pills = document.querySelectorAll('.shift-pill');
+  var pills = document.querySelectorAll('.shift-pill[data-shift]');
   for (var i = 0; i < pills.length; i++) pills[i].classList.remove('active');
   document.querySelector('[data-shift="' + n + '"]').classList.add('active');
+  document.getElementById('typeCard').style.display = '';
   showSections();
+}
+
+function selectType(t) {
+  currentType = t;
+  var pills = document.querySelectorAll('.shift-pill[data-type]');
+  for (var i = 0; i < pills.length; i++) pills[i].classList.remove('active');
+  document.querySelector('[data-type="' + t + '"]').classList.add('active');
+  updateTimeCapture();
+  updateSubmitBtn();
+  document.getElementById('configCard').style.display = '';
+  showSections();
+}
+
+function updateTimeCapture() {
+  var now = new Date();
+  capturedTime = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+  var el = document.getElementById('timeCapture');
+  var label = currentType === 'embauche' ? 'Heure d\'arrivee' : 'Heure de depart';
+  el.textContent = label + ' : ' + capturedTime;
+  el.style.display = '';
+}
+
+function updateSubmitBtn() {
+  var btn = document.getElementById('submitBtn');
+  if (currentType === 'embauche') {
+    btn.textContent = 'Pointer l\'embauche';
+    btn.className = 'btn btn-success btn-block';
+  } else {
+    btn.textContent = 'Pointer la debauche';
+    btn.className = 'btn btn-danger btn-block';
+  }
 }
 
 function showSections() {
   var svc = document.getElementById('serviceSelect').value;
-  var show = currentShift && svc;
-  var ids = ['empCard','commentCard','exportSection'];
+  var show = currentShift && currentType && svc;
+  var ids = ['empCard', 'commentCard', 'exportSection'];
   for (var i = 0; i < ids.length; i++)
     document.getElementById(ids[i]).style.display = show ? '' : 'none';
 }
@@ -207,14 +253,14 @@ function loadEmployees() {
   employees = [];
   var list = EMPLOYEES[svc];
   for (var i = 0; i < list.length; i++)
-    employees.push({ name: list[i], hours: '', comment: '', isNew: false });
+    employees.push({ name: list[i], present: true, comment: '', isNew: false });
   document.getElementById('empTitle').textContent = 'Employes - ' + svc;
   renderTable();
   showSections();
 }
 
 function esc(s) {
-  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  return (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function renderTable() {
@@ -226,14 +272,14 @@ function renderTable() {
   var html = '';
   for (var i = 0; i < employees.length; i++) {
     var e = employees[i];
-    html += '<tr>';
-    html += '<td style="color:var(--muted);font-size:.85rem">' + (i+1) + '</td>';
+    html += '<tr' + (e.present ? '' : ' style="opacity:.4"') + '>';
+    html += '<td style="color:var(--muted);font-size:.85rem">' + (i + 1) + '</td>';
     if (e.isNew) {
       html += '<td class="emp-name"><input type="text" value="' + esc(e.name) + '" onchange="employees[' + i + '].name=this.value" style="font-weight:500"></td>';
     } else {
       html += '<td class="emp-name">' + esc(e.name) + '</td>';
     }
-    html += '<td><input type="number" min="0" max="24" step="0.5" value="' + e.hours + '" placeholder="0" onchange="employees[' + i + '].hours=this.value" onfocus="this.select()"></td>';
+    html += '<td style="text-align:center"><input type="checkbox" class="presence-check" ' + (e.present ? 'checked' : '') + ' onchange="togglePresence(' + i + ',this.checked)"></td>';
     html += '<td><input type="text" class="comment-input" value="' + esc(e.comment) + '" placeholder="-" onchange="employees[' + i + '].comment=this.value"></td>';
     html += '<td>' + (e.isNew ? '<button class="remove-btn" onclick="removeEmployee(' + i + ')">&times;</button>' : '') + '</td>';
     html += '</tr>';
@@ -241,11 +287,16 @@ function renderTable() {
   body.innerHTML = html;
 }
 
+function togglePresence(i, checked) {
+  employees[i].present = checked;
+  renderTable();
+}
+
 function addEmployee() {
   var input = document.getElementById('newEmpName');
   var name = input.value.trim();
   if (!name) return;
-  employees.push({ name: name, hours: '', comment: '', isNew: true });
+  employees.push({ name: name, present: true, comment: '', isNew: true });
   input.value = '';
   renderTable();
   showToast(name + ' ajoute');
@@ -270,8 +321,6 @@ function syncFromInputs() {
       var nameInput = rows[i].querySelector('td:nth-child(2) input[type="text"]');
       if (nameInput) employees[i].name = nameInput.value;
     }
-    var numInput = rows[i].querySelector('input[type="number"]');
-    if (numInput) employees[i].hours = numInput.value;
     var commentInput = rows[i].querySelector('.comment-input');
     if (commentInput) employees[i].comment = commentInput.value;
   }
@@ -283,36 +332,47 @@ function submitData() {
   var sup = document.getElementById('supervisorInput').value.trim();
   var comment = document.getElementById('generalComment').value.trim();
 
-  if (!currentShift || !svc || !sup || !date) {
+  if (!currentShift || !currentType || !svc || !sup || !date) {
     showToast('Remplissez tous les champs', 'error');
     return;
   }
 
   syncFromInputs();
 
+  // Refresh captured time at submit moment
+  var now = new Date();
+  capturedTime = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+
   var shift = SHIFTS[currentShift];
-  var timestamp = new Date().toISOString();
+  var timestamp = now.toISOString();
   var parts = date.split('-');
   var dateFormatted = parts[2] + '/' + parts[1] + '/' + parts[0];
 
   var records = [];
   for (var i = 0; i < employees.length; i++) {
     var e = employees[i];
+    if (!e.present) continue;
     records.push({
       Date: dateFormatted,
       Shift: shift.display,
       Service: svc,
       Superviseur: sup,
       Employe: e.name,
-      Heures: parseFloat(e.hours) || 0,
+      Type: currentType,
+      Heure: capturedTime,
       Commentaire: e.comment || '',
       CommentaireGeneral: comment,
       Horodatage: timestamp
     });
   }
 
+  if (records.length === 0) {
+    showToast('Aucun employe selectionne', 'error');
+    return;
+  }
+
   var btn = document.getElementById('submitBtn');
-  var origText = btn.innerHTML;
+  var origText = btn.textContent;
   btn.innerHTML = '<span class="spinner"></span> Envoi en cours...';
   btn.disabled = true;
 
@@ -323,19 +383,19 @@ function submitData() {
     body: JSON.stringify({ records: records })
   })
   .then(function() {
-    showToast(records.length + ' lignes envoyees vers Google Sheet', 'success');
+    var typeLabel = currentType === 'embauche' ? 'Embauche' : 'Debauche';
+    showToast(typeLabel + ' pointee pour ' + records.length + ' employes a ' + capturedTime, 'success');
     for (var i = 0; i < employees.length; i++) {
-      employees[i].hours = '';
       employees[i].comment = '';
     }
     document.getElementById('generalComment').value = '';
     renderTable();
-    btn.innerHTML = origText;
+    btn.textContent = origText;
     btn.disabled = false;
   })
   .catch(function(err) {
     showToast('Erreur reseau. Verifiez votre connexion.', 'error');
-    btn.innerHTML = origText;
+    btn.textContent = origText;
     btn.disabled = false;
   });
 }
